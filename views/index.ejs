@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>PayPal Card Fields Example</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        background-color: #f0f2f5;
+      }
+      .card_container {
+        background-color: #fff;
+        padding: 2rem;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        width: 100%;
+        max-width: 400px;
+      }
+      .card_container div {
+        margin-bottom: 1rem;
+      }
+      .btn {
+        background-color: #007bff;
+        color: white;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        width: 100%;
+        font-size: 1rem;
+      }
+      .btn:hover {
+        background-color: #0056b3;
+      }
+    </style>
+  </head>
+  <body>
+    <script src="https://www.paypal.com/sdk/js?components=card-fields&client-id=<%= clientId %>&currency=EUR"></script>
+    <div align="center">
+      <div class="card_container">
+        <div id="card-number"></div>
+        <div id="expiration-date"></div>
+        <div id="cvv"></div>
+        <div id="card-holder-name"></div>
+        <label> <input type="checkbox" id="vault" name="vault" /> Vault </label>
+        <br /><br />
+        <button value="submit" id="submit" class="btn">Pay</button>
+      </div>
+    </div>
+
+    <script>
+      const cardFields = paypal.CardFields({
+        createVaultSetupToken: async () => {
+          const result = await fetch("http://localhost:8888/api/vault/token", {
+            method: "POST",
+          });
+          const { id } = await result.json();
+          return id;
+        },
+        onApprove: async (data) => {
+          const result = await fetch(
+            "http://localhost:8888/api/vault/payment-token",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ vaultSetupToken: data.vaultSetupToken }),
+            }
+          );
+
+          const { id } = await result.json();
+          console.log("Payment token created with ID:", id);
+        },
+        onError: (error) => console.error("Something went wrong:", error),
+      });
+
+      if (cardFields.isEligible()) {
+        cardFields.NameField().render("#card-holder-name");
+        cardFields.NumberField().render("#card-number");
+        cardFields.ExpiryField().render("#expiration-date");
+        cardFields.CVVField().render("#cvv");
+      } else {
+        document.querySelector(".card_container").innerHTML =
+          "Credit/Debit card payments are not available.";
+      }
+      const submitButton = document.getElementById("submit");
+      submitButton.addEventListener("click", () => {
+        cardFields
+          .submit()
+          .then(() => {
+            console.log("submit was successful");
+          })
+          .catch((error) => {
+            console.error("submit erred:", error);
+          });
+      });
+    </script>
+  </body>
+</html>
